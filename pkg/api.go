@@ -1,18 +1,27 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/tidwall/gjson"
 )
 
-func get_perp_dex_info(dex_name string, info ...string) (string, error) {
+type APIDex struct {
+	client *HyperClient
+}
 
-	liq_client := NewClient(9 * time.Second)
+func NewAPIDex(timeout time.Duration) *APIDex {
+	return &APIDex{client: NewClient(timeout)}
+}
+
+func (api *APIDex) GetInfo(dex_name string, info ...string) (string, error) {
+
 	bodyBytes := []byte(`{"type": "perpDexs"}`)
 
-	json, err := liq_client.sendRequest(bodyBytes)
+	json, err := api.client.sendRequest(bodyBytes)
 
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
@@ -30,8 +39,38 @@ func get_perp_dex_info(dex_name string, info ...string) (string, error) {
 	return result.String(), nil
 }
 
-func main() {
+func (api *APIDex) GetMetadata(dex_name string, ticker ...string) (string, error) {
+	bodyBytes := []byte(`{"type": "meta", "dex": "$DEX_NAME$"}`)
 
-	dex_info, _ := get_perp_dex_info("xyz")
+	if dex_name == "crypto" {
+		dex_name = ""
+	}
+
+	bodyBytes = bytes.ReplaceAll(bodyBytes, []byte("$DEX_NAME$"), []byte(dex_name))
+	json, err := api.client.sendRequest(bodyBytes)
+
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+	}
+
+	if ticker == nil {
+
+		result := gjson.GetBytes(json, `universe.#.name`)
+		info := fmt.Sprintf("Available tickers to pass as second arg are %s\n", result.String())
+		re := regexp.MustCompile(`[a-zA-Z]*:`)
+		tickers_info := re.ReplaceAllString(info, "")
+		return tickers_info, nil
+
+	} else {
+		query := fmt.Sprintf(`universe.#(name=="xyz:%s")`, ticker[0])
+		fmt.Print(query)
+		result := gjson.GetBytes(json, query)
+		return result.String(), nil
+	}
+}
+
+func main() {
+	api := NewAPIDex(9 * time.Second)
+	dex_info, _ := api.GetMetadata("crypto")
 	fmt.Printf("Info: %s", dex_info)
 }
