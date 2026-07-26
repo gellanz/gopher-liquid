@@ -48,19 +48,3 @@ func (hc *HyperClient) sendRequest(body []byte) ([]byte, error) {
 
 	return respBytes, nil
 }
-
-func main() {
-
-	bodyBytes := []byte(`{"type": "perpDexs"}`)
-
-	client := NewClient(10 * time.Second)
-
-	json, err := client.sendRequest(bodyBytes)
-
-	if err != nil {
-		fmt.Printf("Error: %v\n", err)
-		return
-	}
-
-	fmt.Println("Response in memory: \n%v", string(json))
-}
